@@ -1,0 +1,44 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          pip install -r broll_highlighter/requirements.txt
+          pip install pyinstaller
+
+      - name: Download a standalone ffmpeg.exe
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_extracted
+          $exe = Get-ChildItem -Path ffmpeg_extracted -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          Copy-Item $exe.FullName -Destination .\ffmpeg.exe
+
+      - name: Build the .exe
+        run: pyinstaller --onefile --windowed --name BrollHighlighter broll_highlighter/gui_app.py
+
+      - name: Put ffmpeg.exe next to the built app
+        shell: pwsh
+        run: Copy-Item ffmpeg.exe -Destination dist\ffmpeg.exe
+
+      - name: Upload the ready-to-run app
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrollHighlighter-Windows
+          path: dist/
